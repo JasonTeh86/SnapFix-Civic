@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnapFix Civic</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #182029; --panel2: #1f2a35; --border: #2c3946;
+    --text: #e6edf3; --muted: #9aa8b5; --accent: #7bd88f; --accent-text: #0b1a10;
+    --danger: #ff7b72; --focus: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 8px 0 0; font-size: 1.9rem; }
+  h2 { margin: 0 0 4px; font-size: 1.2rem; }
+  h3 { margin: 0; font-size: 1rem; }
+  .tagline { color: var(--accent); margin: 2px 0 8px; font-weight: 500; }
+  .lead { margin: 0 0 8px; color: var(--text); max-width: 680px; }
+  .disclaimer { margin: 0; font-size: .8rem; color: var(--muted); max-width: 680px; }
+  .demo-pill { display: inline-block; padding: 1px 7px; margin-right: 4px; border-radius: 999px; background: rgba(154,168,181,.15); font-size: .7rem; font-weight: 700; letter-spacing: .05em; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 12px; }
+  @media (min-width: 720px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .opt { font-weight: 400; color: var(--muted); font-size: .85rem; }
+  input[type=text], textarea, select, input[type=file] {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; font: inherit;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 9px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .card-head .actions { display: flex; gap: 8px; }
+  .card-head button { padding: 5px 10px; font-size: .9rem; }
+  .out { min-height: 48px; overflow-wrap: anywhere; }
+  .out:empty::before { content: "No result yet."; color: var(--muted); }
+  .out h1, .out h2, .out h3 { margin: .8em 0 .3em; }
+  .out p, .out ul, .out ol { margin: .4em 0; }
+  .out a { color: var(--focus); }
+  .out code, .out pre { background: #0b1016; border-radius: 6px; padding: 2px 5px; }
+  .out pre { padding: 8px; overflow-x: auto; }
+  .spinner { display: none; width: 18px; height: 18px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  .loading .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { display: none; color: var(--danger); margin: 6px 0 0; }
+  .error.show { display: block; }
+  #banner { display: none; background: #3b1d1d; border: 1px solid var(--danger); color: #ffd7d3; border-radius: 8px; padding: 10px; margin-top: 12px; }
+  #banner.show { display: block; }
+
+  /* ---- Workflow stepper ---- */
+  .stepper { display: grid; grid-template-columns: repeat(4, 1fr); margin: 20px 0 8px; padding: 14px 8px; background: var(--panel); border-radius: 14px; }
+  .step { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 6px; text-decoration: none; color: var(--muted); border-radius: 10px; }
+  .step::before { content: ""; position: absolute; top: 20px; right: 50%; width: 100%; height: 2px; background: var(--border); z-index: 0; }
+  .step:first-child::before { display: none; }
+  .step.done::before, .step.done + .step::before { background: var(--accent); }
+  .dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9rem; background: var(--panel2); border: 2px solid var(--border); color: var(--muted); }
+  .step .name { font-weight: 600; font-size: .9rem; color: var(--text); line-height: 1.2; }
+  .step .state { font-size: .78rem; line-height: 1.3; }
+  .step:hover .name { text-decoration: underline; }
+  .step.done .dot { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .step.done .dot .n { display: none; }
+  .step.done .dot::after { content: "✓"; }
+  .step.done .state { color: var(--accent); }
+  .step.partial .dot { border-color: var(--yellow, #e3b341); color: var(--yellow, #e3b341); }
+  .step.busy .dot { border-color: var(--focus); color: var(--focus); }
+  .step.busy .state { color: var(--focus); }
+  .step.failed .dot { border-color: var(--danger); color: var(--danger); }
+  .step.failed .state { color: var(--danger); }
+  .step.active .dot { box-shadow: 0 0 0 4px rgba(123,216,143,.25); border-color: var(--accent); }
+  .step.active .name { color: var(--accent); }
+  @media (max-width: 560px) {
+    .step .state { display: none; }
+    .step .name { font-size: .78rem; }
+  }
+
+  /* ---- Reporting form ---- */
+  .field-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: .8rem; color: var(--muted); }
+  .counter.warn { color: #e3b341; }
+  .counter.full { color: var(--danger); }
+  .field-error { display: none; color: var(--danger); font-size: .85rem; margin-top: 4px; }
+  .field-error.show { display: block; }
+  .invalid { border-color: var(--danger) !important; }
+  #description { min-height: 168px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 168px; padding: 16px; text-align: center; border: 2px dashed var(--border); border-radius: 10px; background: var(--panel2); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop[hidden] { display: none; }
+  .drop.invalid { border-color: var(--danger); }
+  .req { font-weight: 600; color: var(--accent); font-size: .85rem; }
+  button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+  .bar .hint.need { color: #e3b341; }
+  .photo-check { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: rgba(123,216,143,.06); }
+  .drop-icon { font-size: 1.6rem; }
+  .drop-main { font-weight: 600; }
+  .drop-main u { color: var(--accent); text-decoration: none; }
+  .drop-hint { font-size: .8rem; color: var(--muted); }
+  .photo-card { display: none; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--panel2); }
+  .photo-card.show { display: flex; }
+  .photo-card img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; flex: none; }
+  .photo-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .photo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .photo-size { font-size: .8rem; color: var(--muted); }
+  .photo-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .btn-sm { padding: 5px 12px; font-size: .85rem; }
+  .btn-link { background: transparent; border-color: transparent; color: var(--danger); }
+  .subhead { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: .95rem; }
+  .loc-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 10px; }
+  @media (min-width: 720px) { .loc-grid { grid-template-columns: 2fr 1fr; } }
+  #address { min-height: 76px; }
+  .geo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: .82rem; color: var(--muted); }
+  .geo-row.err { color: var(--danger); }
+
+  /* ---- Action bar ---- */
+  .bar { align-items: center; margin: 8px 0 0; }
+  .bar .hint { font-size: .82rem; color: var(--muted); }
+  .btn-spin { display: none; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid rgba(11,26,16,.35); border-top-color: var(--accent-text); border-radius: 50%; animation: spin .8s linear infinite; }
+  button.busy .btn-spin { display: inline-block; }
+  section { scroll-margin-top: 12px; }
+  section[hidden] { display: none; }
+
+  /* ---- Result cards (dashboard style) ---- */
+  :root { --green: #3fb950; --green-bg: rgba(63,185,80,.15); --yellow: #e3b341; --yellow-bg: rgba(227,179,65,.15);
+          --red: #ff7b72; --red-bg: rgba(255,123,114,.15); --neutral: #9aa8b5; --neutral-bg: rgba(154,168,181,.12); }
+  .card { border: 0; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+  .card-head { margin-bottom: 12px; }
+  .card-head h3 { font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .card-head button { background: transparent; border-color: transparent; color: var(--muted); }
+  .card-head button:hover:not(:disabled) { color: var(--text); border-color: var(--border); }
+  .res-head { display: flex; align-items: flex-start; gap: 12px; }
+  .res-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.35rem; background: var(--neutral-bg); }
+  .res-headtext { flex: 1; min-width: 0; }
+  .res-label { font-size: .8rem; color: var(--muted); }
+  .res-headline { font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
+  .badge { flex: none; display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+  .lvl-green { background: var(--green-bg); color: var(--green); }
+  .lvl-yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .lvl-red { background: var(--red-bg); color: var(--red); }
+  .lvl-neutral { background: var(--neutral-bg); color: var(--neutral); }
+  .lvl-blue { background: rgba(88,166,255,.15); color: var(--focus); }
+  .meter-bar.blue span.on { background: var(--focus); }
+
+  /* ---- Report status tracker (4 citizen-facing statuses) ---- */
+  .tracker { margin-top: 14px; background: var(--panel2); border-radius: 14px; padding: 16px; }
+  .tracker-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
+  .tracker-head h3 { font-size: 1rem; }
+  .sim-note { margin: 4px 0 0; font-size: .8rem; color: var(--muted); }
+  .tracker-pick { min-width: 220px; }
+  .tracker-pick label { font-size: .85rem; }
+  .timeline { list-style: none; margin: 18px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .timeline li { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 0 4px; font-size: .85rem; color: var(--muted); }
+  .timeline li::before { content: ""; position: absolute; top: 15px; right: 50%; width: 100%; height: 3px; background: var(--border); }
+  .timeline li:first-child::before { display: none; }
+  .timeline .tdot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--panel); border: 2px solid var(--border); }
+  .timeline li.reached::before { background: var(--c, var(--accent)); }
+  .timeline li.reached .tdot { background: var(--c, var(--accent)); border-color: var(--c, var(--accent)); color: #0b1016; }
+  .timeline li.current .tdot { box-shadow: 0 0 0 4px var(--ring, rgba(123,216,143,.25)); }
+  .timeline li.current { color: var(--text); font-weight: 700; }
+  .track-now { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .track-now-top { display: flex; align-items: center; gap: 10px; }
+  .track-now-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .track-desc { margin: 8px 0 0; }
+  .track-stale { margin: 10px 0 0; font-size: .82rem; color: #e3b341; }
+  .track-empty { color: var(--muted); }
+  .activity { margin-top: 14px; }
+  .activity-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .activity ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .activity li { display: flex; gap: 10px; font-size: .9rem; }
+  .activity .a-ico { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--panel); font-size: .85rem; }
+  .activity .a-sub { display: block; color: var(--muted); font-size: .82rem; }
+  @media (max-width: 560px) { .timeline li { font-size: .74rem; } }
+
+  /* ---- Resolution & Repair Updates (read-only) ---- */
+  .resolution { display: grid; gap: 14px; margin-top: 14px; }
+  .latest { background: var(--panel2); border-radius: 14px; padding: 16px; border-left: 4px solid var(--c, var(--accent)); }
+  .latest-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .latest-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .latest-title { font-size: 1.3rem; font-weight: 700; margin-top: 6px; }
+  .latest-text { margin: 4px 0 0; }
+  .latest-time { margin-top: 10px; font-size: .82rem; color: var(--muted); }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (min-width: 720px) { .info-grid { grid-template-columns: repeat(4, 1fr); } }
+  .info { background: var(--panel2); border-radius: 12px; padding: 12px; }
+  .info-label { font-size: .76rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .info-val { margin-top: 6px; font-weight: 600; overflow-wrap: anywhere; }
+  .res-block { background: var(--panel2); border-radius: 14px; padding: 16px; }
+  .res-block-title { font-size: .95rem; margin: 0 0 10px; }
+  .res-updates { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); display: grid; gap: 10px; }
+  .res-updates li { position: relative; }
+  .res-updates li::before { content: ""; position: absolute; left: -20px; top: .45em; width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+  .res-updates li:first-child::before { background: var(--accent); }
+  .ru-title { display: block; font-weight: 600; }
+  .ru-sub { display: block; font-size: .82rem; color: var(--muted); }
+  .res-work { margin: 0 0 12px; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 480px) { .photos { grid-template-columns: 1fr; } }
+  .ph { margin: 0; }
+  .ph img, .ph-empty { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; object-fit: cover; display: block; }
+  .ph-empty { display: grid; place-items: center; padding: 12px; text-align: center; font-size: .85rem; color: var(--muted); background: var(--panel); border: 2px dashed var(--border); }
+  .ph figcaption { margin-top: 6px; font-size: .82rem; color: var(--muted); }
+  .res-note { margin: 0; font-size: .85rem; color: var(--muted); }
+  .res-empty { background: var(--panel2); border-radius: 14px; padding: 20px; text-align: center; }
+  .res-empty-title { font-weight: 700; }
+  .res-empty p { margin: 6px 0 0; color: var(--muted); }
+  .res-head .badge { margin-top: 2px; }
+  .meter { margin-top: 14px; }
+  .meter-top { display: flex; justify-content: space-between; font-size: .82rem; color: var(--muted); margin-bottom: 6px; }
+  .meter-top b { color: var(--text); }
+  .meter-bar { display: flex; gap: 4px; }
+  .meter-bar span { flex: 1; height: 8px; border-radius: 4px; background: #2a3642; }
+  .meter-bar.green span.on { background: var(--green); }
+  .meter-bar.yellow span.on { background: var(--yellow); }
+  .meter-bar.red span.on { background: var(--red); }
+  .meter-bar.neutral span.on { background: var(--focus); }
+  ul.points { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+  ul.points li { position: relative; padding-left: 16px; font-size: .95rem; }
+  ul.points li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .action { margin-top: 14px; background: rgba(88,166,255,.08); border-left: 3px solid var(--focus); border-radius: 10px; padding: 10px 12px; }
+  .action-label { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--focus); }
+  .action-main { font-weight: 600; margin: 2px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: .78rem; padding: 2px 9px; border-radius: 999px; background: var(--neutral-bg); color: var(--text); }
+  .action-more { margin: 10px 0 0; padding: 0; list-style: none; font-size: .88rem; color: var(--muted); }
+  .action-more li::before { content: "+ "; }
+  .action-more-label { font-size: .78rem; color: var(--muted); margin-top: 10px; }
+  .more { margin-top: 12px; border-top: 1px solid var(--border); }
+  .more details { border-bottom: 1px solid var(--border); }
+  .more summary { cursor: pointer; list-style: none; padding: 10px 2px; font-size: .9rem; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::after { content: "+"; font-weight: 700; }
+  .more details[open] summary::after { content: "-"; }
+  .more summary:hover { color: var(--text); }
+  .more .out { padding: 0 2px 10px; font-size: .92rem; min-height: 0; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+  .kpi { display: block; text-decoration: none; color: var(--text); background: var(--panel2); border-radius: 12px; padding: 12px; }
+  .kpi:hover { box-shadow: 0 0 0 1px var(--border) inset; }
+  .kpi-top { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .kpi-val { font-size: 1.05rem; font-weight: 700; margin: 6px 0; line-height: 1.25; }
+  .kpi-val.empty { color: var(--muted); font-weight: 400; }
+  .card { scroll-margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SnapFix Civic</h1>
+    <p class="tagline">Smart Reporting for Safer Streets and Stronger Communities.</p>
+    <p class="lead">Snap a photo and describe the problem. Our AI classifies it, rates its urgency, routes it to the right department and drafts a 311-ready report.</p>
+    <p class="disclaimer"><span class="demo-pill">DEMO</span> Fictional data only, not connected to a real council database. AI recommendations are advisory; a human council officer makes the final decision.</p>
+    <div id="banner" role="alert"></div>
+  </header>
+
+  <nav class="stepper" aria-label="Workflow">
+    <a class="step" id="tile-report" href="#sec-report">
+      <span class="dot"><span class="n">1</span></span><span class="name">Citizen Reporting</span><span class="state" aria-live="polite"></span>
+    </a>
+    <a class="step" id="tile-ai" href="#sec-ai">
+      <span class="dot"><span class="n">2</span></span><span class="name">AI Intelligence</span><span class="state" aria-live="polite"></span>
+    </a>
+    <a class="step" id="tile-manage" href="#sec-manage">
+      <span class="dot"><span class="n">3</span></span><span class="name">Report Management</span><span class="state" aria-live="polite"></span>
+    </a>
+    <a class="step" id="tile-verify" href="#sec-verify">
+      <span class="dot"><span class="n">4</span></span><span class="name">Resolution Updates</span><span class="state" aria-live="polite"></span>
+    </a>
+  </nav>
+
+  <div class="bar">
+    <button id="runAll" class="primary" type="button"><span class="btn-spin" aria-hidden="true"></span><span class="label">Run AI Assessment</span></button>
+    <button id="reset" type="button">Clear Form</button>
+    <span class="hint" id="runHint">Runs every AI module using the details in your report.</span>
+  </div>
+
+  <section id="sec-report" aria-labelledby="s2">
+    <h2 id="s2">Citizen Issue Reporting</h2>
+    <p class="muted">Tell us what's wrong, where it is, and show us a photo.</p>
+    <div class="grid two">
+      <div>
+        <label for="description">Describe the Issue</label>
+        <textarea id="description" maxlength="4000" aria-describedby="descCount descError"
+          placeholder="What is the problem, how big is it, and how long has it been there?&#10;&#10;e.g. Large pothole about 50 cm wide on the main road. Motorcycles swerve to avoid it. It has been there for two weeks."></textarea>
+        <div class="field-foot">
+          <span>Include size, safety risks and how long it has been there.</span>
+          <span class="counter" id="descCount">0 / 4000</span>
+        </div>
+        <p class="field-error" id="descError" role="alert"></p>
+      </div>
+      <div>
+        <label for="photo" id="photoLabel">Upload Photo of Issue <span class="req">(Required)</span></label>
+        <input id="photo" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="dropHint photoError" aria-required="true" required>
+        <div class="drop" id="dropZone" role="button" tabindex="0" aria-labelledby="photoLabel" aria-describedby="dropHint photoError">
+          <span class="drop-icon" aria-hidden="true">📷</span>
+          <span class="drop-main">Drag a photo here or <u>browse</u></span>
+          <span class="drop-hint" id="dropHint">JPG, PNG, WebP or GIF · max 3 MB</span>
+        </div>
+        <div class="photo-card" id="photoCard">
+          <img id="preview" alt="Preview of the uploaded photo">
+          <div class="photo-meta">
+            <span class="photo-name" id="photoName"></span>
+            <span class="photo-size" id="photoSize"></span>
+            <div class="photo-actions">
+              <button type="button" class="btn-sm" id="photoReplace">Replace</button>
+              <button type="button" class="btn-sm btn-link" id="photoRemove">Remove</button>
+            </div>
+          </div>
+        </div>
+        <p id="photoError" class="error" role="alert"></p>
+      </div>
+    </div>
+
+    <h3 class="subhead">Location</h3>
+    <div class="loc-grid">
+      <div>
+        <label for="address">Issue Location Address</label>
+        <textarea id="address" maxlength="4000" placeholder="Street, landmark, town, e.g. Jalan Bidur, near the community centre, Bidur, Perak"></textarea>
+        <div class="geo-row" id="geoRow">
+          <button type="button" class="btn-sm" id="geoBtn">📍 Use my current location</button>
+          <span id="geoStatus" aria-live="polite"></span>
+        </div>
+      </div>
+      <div>
+        <label for="location_type">Issue Location Type</label>
+        <select id="location_type">
+          <option>Street/Road</option>
+          <option>Sidewalk</option>
+          <option>Park</option>
+          <option>Public Building</option>
+          <option>Water/Sewer</option>
+          <option>Other</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-ai" aria-labelledby="s3">
+    <h2 id="s3">AI Intelligence Centre</h2>
+    <div class="kpis" id="aiKpis" aria-label="Key findings"></div>
+    <div class="grid two" id="aiCentre"></div>
+  </section>
+
+  <section id="sec-manage" aria-labelledby="s4">
+    <h2 id="s4">Report Management</h2>
+    <p class="muted">A clean, 311-ready report summary plus a simulated tracking status.</p>
+
+    <div class="tracker" aria-labelledby="trackTitle">
+      <div class="tracker-head">
+        <div>
+          <h3 id="trackTitle">Report status</h3>
+          <p class="sim-note"><span class="demo-pill">SIMULATED</span> Demo tracking only. Not connected to a real council database.</p>
+        </div>
+        <div class="tracker-pick">
+          <label for="status_stage">Simulate Status Stage <span class="opt">(optional)</span></label>
+          <select id="status_stage">
+            <option value="">Let the AI decide</option>
+            <option>Submitted</option>
+            <option>Under Review</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+          </select>
+        </div>
+      </div>
+
+      <ol class="timeline" id="timeline" aria-label="Status timeline"></ol>
+
+      <div class="track-now" id="trackNow" aria-live="polite">
+        <div class="track-now-top">
+          <span class="track-now-label">Current status</span>
+          <span id="trackBadge"></span>
+        </div>
+        <p class="track-desc" id="trackDesc"></p>
+        <div class="action" id="trackAction">
+          <div class="action-label">Next action</div>
+          <div class="action-main" id="trackNext"></div>
+        </div>
+        <p class="track-stale" id="trackStale" hidden>Status changed. Run Status Tracking again to refresh the AI update below.</p>
+      </div>
+
+      <div class="activity">
+        <div class="activity-label">Activity updates</div>
+        <ul id="activity"></ul>
+      </div>
+    </div>
+    <div class="grid two" id="aiReport" style="margin-top:14px"></div>
+  </section>
+
+  <section id="sec-verify" aria-labelledby="s5">
+    <h2 id="s5">Resolution &amp; Repair Updates</h2>
+    <p class="muted">What the council has done about your report. This page is read-only; council officers provide these updates.</p>
+    <p class="sim-note"><span class="demo-pill">SAMPLE DATA</span> In a live service this information would come from the council's reporting system. This prototype shows labelled sample updates only. It is not connected to a real council database and nothing here is real council verification.</p>
+
+    <div id="resolution" class="resolution" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"></script>
+<script>
+(function () {
+  "use strict";
+
+  var MAX_CHARS = 4000;
+  var MAX_IMAGE = 3 * 1024 * 1024;
+  var cfg = window.APP_CONFIG || {};
+
+  // Form inputs: id -> element
+  var FORM_KEYS = ["description", "address", "location_type", "status_stage"];
+
+  // AI widgets, in dependency order. "needs" lists form inputs and other AI widgets it uses.
+  var AI = [
+    { id: "issue_category", title: "Issue Category", path: "issue-category", image: true,
+      needs: ["description", "location_type"], deps: [], mount: "aiCentre" },
+    { id: "urgency_score", title: "Urgency Score", path: "urgency-score", image: true,
+      needs: ["description", "location_type", "issue_category"], deps: ["issue_category"], mount: "aiCentre" },
+    { id: "department_routing", title: "Department Routing", path: "department-routing", image: false,
+      needs: ["issue_category", "address", "location_type", "urgency_score"], deps: ["issue_category", "urgency_score"], mount: "aiCentre" },
+    { id: "duplicate_detection", title: "Duplicate Detection", path: "duplicate-detection", image: false,
+      needs: ["description", "issue_category", "address", "urgency_score"], deps: ["issue_category", "urgency_score"], mount: "aiCentre" },
+    { id: "citizen_report_summary", title: "Citizen Report Summary", path: "citizen-report-summary", image: false,
+      needs: ["description", "address", "issue_category", "urgency_score", "department_routing"],
+      deps: ["issue_category", "urgency_score", "department_routing"], mount: "aiReport" },
+    { id: "status_tracking", title: "Status Tracking", path: "status-tracking", image: false,
+      needs: ["issue_category", "address", "department_routing", "urgency_score", "status_stage"],
+      deps: ["issue_category", "urgency_score", "department_routing"], mount: "aiReport" }
+  ];
+
+  var byId = {};
+  var texts = {};       // raw model text per widget
+  var photo = null;     // { format, data }
+  var running = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  // ---- Markdown rendering: always sanitize ----
+  DOMPurify.addHook("afterSanitizeAttributes", function (node) {
+    if (node.tagName === "A") {
+      node.setAttribute("target", "_blank");
+      node.setAttribute("rel", "noopener noreferrer");
+    }
+  });
+  function renderMarkdown(el, text) {
+    el.innerHTML = DOMPurify.sanitize(marked.parse(text));
+  }
+
+  // ---- Dashboard-style result card. All model text goes in via textContent,
+  //      except detail sections, which go through DOMPurify. ----
+  var ICONS = { road: "🛣️", light: "💡", graffiti: "🎨", trash: "🗑️", sign: "🚧", water: "💧", park: "🌳",
+    building: "🏛️", department: "🏢", search: "🔍", alert: "⚠️", check: "✅", clock: "⏱️", report: "📋",
+    wrench: "🔧", location: "📍" };
+  var LEVELS = ["green", "yellow", "red", "neutral", "blue"];
+  var PRIORITY_LEVEL = { Critical: "red", High: "red", Medium: "yellow", Normal: "green", Low: "green" };
+  var cards = {};       // structured result per widget
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function level(card) { return LEVELS.indexOf(card.status_level) >= 0 ? card.status_level : "neutral"; }
+  function badge(lvl, text) { return el("span", "badge lvl-" + lvl, text); }
+
+  function renderCard(container, card) {
+    container.textContent = "";
+    var lvl = level(card);
+
+    var head = el("div", "res-head");
+    var icon = el("div", "res-icon lvl-" + lvl, ICONS[card.icon] || "📌");
+    icon.setAttribute("aria-hidden", "true");
+    var ht = el("div", "res-headtext");
+    ht.append(el("div", "res-label", card.headline_label || ""), el("div", "res-headline", card.headline));
+    head.append(icon, ht);
+    if (card.status_label) head.append(badge(lvl, card.status_label));
+    container.append(head);
+
+    var PHOTO_MATCH = {
+      "Consistent": ["green", "Photo matches the description"],
+      "Partly consistent": ["yellow", "Photo partly matches the description"],
+      "Inconsistent": ["red", "Photo does not match the description"]
+    };
+    if (PHOTO_MATCH[card.photo_match]) {
+      var pm = PHOTO_MATCH[card.photo_match];
+      container.append(el("div", "photo-check lvl-" + pm[0], "📷 " + pm[1]));
+    }
+
+    if (card.score && card.score_max) {
+      var m = el("div", "meter");
+      var top = el("div", "meter-top");
+      var val = el("b", null, card.score + " / " + card.score_max);
+      top.append(el("span", null, card.score_label || "Score"), val);
+      var bar = el("div", "meter-bar " + lvl);
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", (card.score_label || "Score") + " " + card.score + " of " + card.score_max);
+      for (var i = 1; i <= card.score_max; i++) bar.append(el("span", i <= Math.round(card.score) ? "on" : ""));
+      m.append(top, bar);
+      container.append(m);
+    }
+
+    if (card.key_points && card.key_points.length) {
+      var ul = el("ul", "points");
+      card.key_points.forEach(function (p) { ul.append(el("li", null, p)); });
+      container.append(ul);
+    }
+
+    if (card.action_primary) {
+      var a = el("div", "action");
+      a.append(el("div", "action-label", "Next action"), el("div", "action-main", card.action_primary));
+      var chips = el("div", "chips");
+      if (card.action_priority) chips.append(badge(PRIORITY_LEVEL[card.action_priority] || "neutral", card.action_priority.toUpperCase() + " PRIORITY"));
+      if (card.action_timeframe) chips.append(el("span", "chip", "⏱ " + card.action_timeframe));
+      if (chips.childNodes.length) a.append(chips);
+      if (card.action_secondary && card.action_secondary.length) {
+        a.append(el("div", "action-more-label", "Also recommended"));
+        var more = el("ul", "action-more");
+        card.action_secondary.forEach(function (s) { more.append(el("li", null, s)); });
+        a.append(more);
+      }
+      container.append(a);
+    }
+
+    if (card.details && card.details.length) {
+      var wrap = el("div", "more");
+      card.details.forEach(function (d) {
+        var det = el("details");
+        det.append(el("summary", null, d.title));
+        var body = el("div", "out");
+        renderMarkdown(body, d.markdown);
+        det.append(body);
+        wrap.append(det);
+      });
+      container.append(wrap);
+    }
+  }
+
+  // ---- Report status tracker: four citizen-facing statuses (simulated) ----
+  var STATUSES = [
+    { name: "Submitted", level: "neutral", color: "#9aa8b5", ring: "rgba(154,168,181,.25)",
+      desc: "Your report has been received and logged.",
+      next: "No action needed. Keep your report ID for reference." },
+    { name: "Under Review", level: "yellow", color: "#e3b341", ring: "rgba(227,179,65,.25)",
+      desc: "Council officers are checking the details and assigning the right department.",
+      next: "Watch for any request for more details or photos." },
+    { name: "In Progress", level: "blue", color: "#58a6ff", ring: "rgba(88,166,255,.25)",
+      desc: "The assigned department is working on the repair, including final checks.",
+      next: "Take care near the site. You will be told when it is resolved." },
+    { name: "Resolved", level: "green", color: "#3fb950", ring: "rgba(63,185,80,.25)",
+      desc: "The repair is finished and has been verified.",
+      next: "Check the site. If the problem comes back, submit a new report." }
+  ];
+  // Older six-stage names map onto the four statuses.
+  var OLD_STAGE = { "assigned": "under review", "awaiting verification": "in progress", "completed": "resolved" };
+
+  function stageIndex(name) {
+    if (!name) return -1;
+    var n = String(name).trim().toLowerCase();
+    n = OLD_STAGE[n] || n;
+    for (var i = 0; i < STATUSES.length; i++) if (STATUSES[i].name.toLowerCase() === n) return i;
+    return -1;
+  }
+  // The dropdown wins. Otherwise use the status from the AI Status Tracking result.
+  function currentStage() {
+    var picked = stageIndex($("status_stage").value);
+    if (picked >= 0) return picked;
+    return cards.status_tracking ? stageIndex(cards.status_tracking.headline) : -1;
+  }
+  function activityItem(icon, title, sub) {
+    var li = el("li");
+    var ico = el("span", "a-ico", icon);
+    ico.setAttribute("aria-hidden", "true");
+    var body = el("span", null, title);
+    if (sub) body.append(el("span", "a-sub", sub));
+    li.append(ico, body);
+    return li;
+  }
+
+  function renderTracker() {
+    var idx = currentStage();
+    var cur = idx >= 0 ? STATUSES[idx] : null;
+
+    var tl = $("timeline");
+    tl.textContent = "";
+    STATUSES.forEach(function (s, i) {
+      var li = el("li");
+      if (cur) { li.style.setProperty("--c", cur.color); li.style.setProperty("--ring", cur.ring); }
+      if (cur && i <= idx) li.classList.add("reached");
+      if (i === idx) { li.classList.add("current"); li.setAttribute("aria-current", "step"); }
+      var dot = el("span", "tdot", cur && i < idx ? "✓" : String(i + 1));
+      dot.setAttribute("aria-hidden", "true");
+      li.append(dot, el("span", null, s.name));
+      tl.append(li);
+    });
+
+    $("trackBadge").textContent = "";
+    if (cur) {
+      $("trackBadge").append(badge(cur.level, cur.name.toUpperCase()));
+      $("trackDesc").className = "track-desc";
+      $("trackDesc").textContent = cur.desc;
+      $("trackNext").textContent = cur.next;
+      $("trackAction").hidden = false;
+    } else {
+      $("trackDesc").className = "track-desc track-empty";
+      $("trackDesc").textContent = "Choose a status above, or run the AI assessment to simulate one.";
+      $("trackAction").hidden = true;
+    }
+
+    var picked = stageIndex($("status_stage").value);
+    $("trackStale").hidden = !(cards.status_tracking && picked >= 0 && stageIndex(cards.status_tracking.headline) !== picked);
+
+    // Department assignment and verification are activity inside a status, not statuses of their own.
+    var list = $("activity");
+    list.textContent = "";
+    if (cur) {
+      list.append(activityItem("📨", "Report submitted", cards.issue_category ? "Category: " + cards.issue_category.headline : null));
+      if (idx >= 1) {
+        list.append(cards.department_routing
+          ? activityItem("🏢", "Assigned to " + cards.department_routing.headline, "Part of Under Review")
+          : activityItem("🏢", "Department assignment", "Part of Under Review. Run the AI assessment to see the recommended department."));
+      }
+      if (idx >= 2) {
+        list.append(activityItem("🔧", "Repair work underway", "Part of In Progress. See Resolution Updates for progress."));
+      }
+      if (idx === 3) list.append(activityItem("🏁", "Report resolved", null));
+    } else {
+      list.append(activityItem("•", "No activity yet.", null));
+    }
+    if (typeof updateDashboard === "function") updateDashboard();
+  }
+
+  // ---- Resolution & Repair Updates (read-only, council-provided) ----
+  // In a live service, getCouncilUpdate() would call the council's reporting system API.
+  // This prototype returns clearly labelled SAMPLE data for the current status only.
+  function getCouncilUpdate(stage) {
+    var dept = cards.department_routing ? cards.department_routing.headline : null;
+    var samples = [
+      { repairStatus: "Not started", verification: "Not started", completed: null,
+        department: "Not yet assigned", updated: "Sample time: 2 Dec 2026, 09:15",
+        latestTitle: "Complaint received",
+        latestText: "The council has received your complaint and logged it for review.",
+        progress: [] },
+      { repairStatus: "Awaiting assessment", verification: "Not started", completed: null,
+        department: dept ? dept + " (proposed)" : "Being assigned", updated: "Sample time: 3 Dec 2026, 14:40",
+        latestTitle: "Complaint being assessed",
+        latestText: "Council officers are assessing your complaint and deciding which department will handle it.",
+        progress: [] },
+      { repairStatus: "Repair underway", verification: "Pending inspection", completed: null,
+        department: dept || "Sample department", updated: "Sample time: 9 Dec 2026, 11:05",
+        latestTitle: "Repair work in progress",
+        latestText: "The assigned department has started work on the site. Final checks follow once the work is done.",
+        progress: [
+          { title: "Site inspected", sub: "Sample update · 5 Dec 2026" },
+          { title: "Repair work scheduled", sub: "Sample update · 6 Dec 2026" },
+          { title: "Repair work started", sub: "Sample update · 9 Dec 2026" }
+        ] },
+      { repairStatus: "Completed", verification: "Verified by council inspector (sample)", completed: "14 Dec 2026 (sample)",
+        department: dept || "Sample department", updated: "Sample time: 14 Dec 2026, 16:20",
+        latestTitle: "Repair completed and verified",
+        latestText: "The council reports that the repair is finished and has passed inspection.",
+        workDone: "Sample description: the damaged area was repaired and made safe, the site was cleaned, and the work was inspected by the department.",
+        progress: [
+          { title: "Site inspected", sub: "Sample update · 5 Dec 2026" },
+          { title: "Repair work started", sub: "Sample update · 9 Dec 2026" },
+          { title: "Repair completed", sub: "Sample update · 13 Dec 2026" },
+          { title: "Final inspection passed", sub: "Sample update · 14 Dec 2026" }
+        ] }
+    ];
+    return samples[stage];
+  }
+
+  function infoCard(label, value, badgeLevel) {
+    var c = el("div", "info");
+    c.append(el("div", "info-label", label));
+    var v = el("div", "info-val");
+    if (badgeLevel) v.append(badge(badgeLevel, value)); else v.textContent = value;
+    c.append(v);
+    return c;
+  }
+  function photoSlot(caption, src, emptyText) {
+    var fig = el("figure", "ph");
+    if (src) {
+      var img = el("img");
+      img.src = src;
+      img.alt = caption;
+      fig.append(img);
+    } else {
+      fig.append(el("div", "ph-empty", emptyText));
+    }
+    fig.append(el("figcaption", null, caption));
+    return fig;
+  }
+
+  var lastResolutionKey = null;
+  function renderResolution() {
+    var box = $("resolution");
+    if (!box) return;
+    var stage = currentStage();
+    var key = [stage, cards.department_routing ? cards.department_routing.headline : "", photo ? $("preview").src.length : 0].join("|");
+    if (key === lastResolutionKey) return; // avoid re-announcing unchanged content
+    lastResolutionKey = key;
+    box.textContent = "";
+
+    if (stage < 0) {
+      var empty = el("div", "res-empty");
+      empty.append(el("div", "res-empty-title", "No status yet"),
+        el("p", null, "Updates appear here once your report has a status. Choose one under Report Management, or run the AI assessment."));
+      box.append(empty);
+      return;
+    }
+
+    var s = STATUSES[stage], u = getCouncilUpdate(stage);
+
+    // Latest update, shown prominently
+    var latest = el("div", "latest");
+    latest.style.setProperty("--c", s.color);
+    var top = el("div", "latest-top");
+    top.append(el("span", "latest-label", "Latest update"), badge(s.level, s.name.toUpperCase()));
+    latest.append(top, el("div", "latest-title", u.latestTitle), el("p", "latest-text", u.latestText),
+      el("div", "latest-time", "Last updated: " + u.updated));
+    box.append(latest);
+
+    // Key facts
+    var grid = el("div", "info-grid");
+    grid.append(
+      infoCard("Repair status", u.repairStatus, s.level),
+      infoCard("Responsible department", u.department),
+      infoCard("Verification", u.verification, stage === 3 ? "green" : (stage === 2 ? "yellow" : "neutral")),
+      infoCard("Completion date", u.completed || "Not completed yet")
+    );
+    box.append(grid);
+
+    // Progress updates (In Progress and Resolved only)
+    if (u.progress.length) {
+      var prog = el("div", "res-block");
+      prog.append(el("h3", "res-block-title", stage === 3 ? "Repair history" : "Progress updates"));
+      var ul = el("ul", "res-updates");
+      u.progress.slice().reverse().forEach(function (p) {
+        var li = el("li");
+        li.append(el("span", "ru-title", p.title), el("span", "ru-sub", p.sub));
+        ul.append(li);
+      });
+      prog.append(ul);
+      box.append(prog);
+    }
+
+    // Completed repair information: only when Resolved
+    if (stage === 3) {
+      var done = el("div", "res-block");
+      done.append(el("h3", "res-block-title", "Completed repair"), el("p", "res-work", u.workDone));
+      var photos = el("div", "photos");
+      photos.append(
+        photoSlot("Before (your photo)", photo ? $("preview").src : null, "No photo was submitted with this report."),
+        photoSlot("After (council photo)", null, "The council's after-repair photo would appear here. Not available in this demo.")
+      );
+      done.append(photos);
+      box.append(done);
+    } else {
+      box.append(el("p", "res-note", "Completed repair details, the repair description and before-and-after photos appear here once the report is Resolved."));
+    }
+  }
+
+  // ---- Key findings strip at the top of the AI Intelligence Centre ----
+  function updateKpi(w) {
+    if (!w.kpi) return;
+    var k = w.kpi, card = cards[w.id];
+    k.val.className = "kpi-val";
+    k.badge.textContent = "";
+    if (w.el.card.classList.contains("loading")) {
+      k.val.classList.add("empty"); k.val.textContent = "Analysing...";
+    } else if (card) {
+      k.val.textContent = card.headline;
+      if (card.status_label) k.badge.append(badge(level(card), card.status_label));
+    } else if (texts[w.id]) {
+      k.val.textContent = "See result";
+    } else {
+      k.val.classList.add("empty"); k.val.textContent = "Not run yet";
+    }
+  }
+
+  // ---- Build one output card per AI widget ----
+  AI.forEach(function (w) {
+    byId[w.id] = w;
+    var card = document.createElement("div");
+    card.className = "card";
+
+    var head = document.createElement("div");
+    head.className = "card-head";
+    var title = document.createElement("h3");
+    title.textContent = w.title;
+    var spinner = document.createElement("span");
+    spinner.className = "spinner";
+    spinner.setAttribute("role", "status");
+    spinner.setAttribute("aria-label", "Loading " + w.title);
+    var actions = document.createElement("div");
+    actions.className = "actions";
+    var run = document.createElement("button");
+    run.type = "button"; run.textContent = "Run";
+    var copy = document.createElement("button");
+    copy.type = "button"; copy.textContent = "Copy"; copy.disabled = true;
+    actions.append(spinner, run, copy);
+    head.append(title, actions);
+
+    var out = document.createElement("div");
+    out.className = "out";
+    out.setAttribute("aria-live", "polite");
+    var err = document.createElement("p");
+    err.className = "error";
+    err.setAttribute("role", "alert");
+
+    card.append(head, out, err);
+    card.id = "card-" + w.id;
+    $(w.mount).appendChild(card);
+
+    w.el = { card: card, out: out, err: err, run: run, copy: copy };
+
+    if (w.mount === "aiCentre") {
+      var kpi = el("a", "kpi");
+      kpi.href = "#card-" + w.id;
+      var kt = el("div", "kpi-top");
+      var kIcon = el("span", null, { issue_category: "🏷️", urgency_score: "⚠️", department_routing: "🏢", duplicate_detection: "🔍" }[w.id] || "📌");
+      kIcon.setAttribute("aria-hidden", "true");
+      kt.append(kIcon, el("span", null, w.title));
+      var kv = el("div", "kpi-val empty", "Not run yet");
+      var kb = el("div");
+      kpi.append(kt, kv, kb);
+      kpi.addEventListener("click", function (e) {
+        e.preventDefault();
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      $("aiKpis").appendChild(kpi);
+      w.kpi = { val: kv, badge: kb };
+    }
+    run.addEventListener("click", function () { runWidget(w); });
+    copy.addEventListener("click", function () {
+      if (!texts[w.id]) return;
+      navigator.clipboard.writeText(texts[w.id]).then(function () {
+        copy.textContent = "Copied";
+        setTimeout(function () { copy.textContent = "Copy"; }, 1500);
+      }, function () { showError(w, "Could not copy. Select the text and copy it manually."); });
+    });
+  });
+
+  function showError(w, msg) {
+    w.el.err.textContent = msg;
+    w.el.err.classList.add("show");
+    updateDashboard();
+  }
+
+  // ---- Dashboard: one tile per section, showing live progress ----
+  function setTile(id, cls, text) {
+    var t = $(id);
+    t.classList.remove("partial", "done", "busy", "failed");
+    if (cls) t.classList.add(cls);
+    t.querySelector(".state").textContent = text;
+  }
+  function aiTileState(ids) {
+    var list = ids.map(function (id) { return byId[id]; });
+    var busy = list.filter(function (w) { return w.el.card.classList.contains("loading"); }).length;
+    var failed = list.filter(function (w) { return w.el.err.classList.contains("show"); }).length;
+    var ready = list.filter(function (w) { return !!texts[w.id]; }).length;
+    var n = list.length;
+    if (busy) return ["busy", "Running " + busy + " of " + n + "..."];
+    if (failed) return ["failed", failed + " failed, " + ready + " of " + n + " ready"];
+    if (ready === n) return ["done", "All " + n + " results ready"];
+    if (ready) return ["partial", ready + " of " + n + " results ready"];
+    return ["", "Not run yet"];
+  }
+  function updateDashboard() {
+    if (!$("tile-report")) return;
+    var hasDesc = !!$("description").value.trim(), hasAddr = !!$("address").value.trim();
+    if (hasDesc && hasAddr && photo) setTile("tile-report", "done", "Report complete");
+    else if (hasDesc || hasAddr || photo) setTile("tile-report", "partial", !photo ? "Add a photo" : (!hasDesc ? "Describe the issue" : "Add the location"));
+    else setTile("tile-report", "", "Start here");
+    updateRunState();
+
+    var s = aiTileState(["issue_category", "urgency_score", "department_routing", "duplicate_detection"]);
+    setTile("tile-ai", s[0], s[1]);
+    s = aiTileState(["citizen_report_summary", "status_tracking"]);
+    setTile("tile-manage", s[0], s[1]);
+
+    var stage = currentStage();
+    if (stage === 3) setTile("tile-verify", "done", "Resolved");
+    else if (stage >= 0) setTile("tile-verify", "partial", STATUSES[stage].name);
+    else setTile("tile-verify", "", "Waiting for status");
+    renderResolution();
+  }
+  function clearError(w) {
+    w.el.err.textContent = "";
+    w.el.err.classList.remove("show");
+    updateDashboard();
+  }
+  function setLoading(w, on) {
+    w.el.card.classList.toggle("loading", on);
+    w.el.run.disabled = on;
+    w.el.copy.disabled = on || !texts[w.id];
+    updateKpi(w);
+    updateDashboard();
+  }
+  function showBanner(msg) {
+    var b = $("banner");
+    b.textContent = msg;
+    b.classList.toggle("show", !!msg);
+  }
+
+  if (!cfg.apiUrl || !cfg.apiKey) {
+    showBanner("The app is not configured yet. frontend/config.js has no API address or key. It is generated when the app is deployed.");
+  }
+
+  // ---- Photo upload: browse, drag and drop, preview, replace, remove ----
+  var PHOTO_FORMATS = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+
+  function photoError(msg) {
+    var perr = $("photoError");
+    perr.textContent = msg || "";
+    perr.classList.toggle("show", !!msg);
+  }
+  function formatSize(bytes) {
+    return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + " KB" : (bytes / 1024 / 1024).toFixed(1) + " MB";
+  }
+  function showPhotoUi(hasPhoto) {
+    $("dropZone").hidden = hasPhoto;
+    $("photoCard").classList.toggle("show", hasPhoto);
+  }
+  function clearPhoto() {
+    photo = null;
+    $("photo").value = "";
+    $("preview").removeAttribute("src");
+    photoError("");
+    $("dropZone").classList.remove("invalid");
+    showPhotoUi(false);
+    updateDashboard();
+  }
+  // Keeps the current photo if the new file is rejected.
+  function loadPhoto(file) {
+    if (!file) return;
+    if (!PHOTO_FORMATS[file.type]) { photoError("Please choose a JPG, PNG, WebP or GIF image."); return; }
+    if (file.size > MAX_IMAGE) { photoError("This photo is " + formatSize(file.size) + ". The maximum is 3 MB."); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var s = String(reader.result);
+      photo = { format: PHOTO_FORMATS[file.type], data: s.slice(s.indexOf(",") + 1) };
+      $("preview").src = s;
+      $("photoName").textContent = file.name;
+      $("photoSize").textContent = formatSize(file.size);
+      photoError("");
+      $("dropZone").classList.remove("invalid");
+      showPhotoUi(true);
+      updateDashboard();
+    };
+    reader.onerror = function () { photoError("Could not read the photo. Please try another file."); };
+    reader.readAsDataURL(file);
+  }
+
+  $("photo").addEventListener("change", function (e) {
+    loadPhoto(e.target.files[0]);
+    e.target.value = ""; // lets the same file be chosen again after Remove
+  });
+  var drop = $("dropZone");
+  drop.addEventListener("click", function () { $("photo").click(); });
+  drop.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("photo").click(); }
+  });
+  ["dragenter", "dragover"].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave", "drop"].forEach(function (t) {
+    drop.addEventListener(t, function () { drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault();
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) loadPhoto(files[0]);
+  });
+  $("photoReplace").addEventListener("click", function () { $("photo").click(); });
+  $("photoRemove").addEventListener("click", function () { clearPhoto(); drop.focus(); });
+
+  // ---- Description: character counter and validation ----
+  function updateCounter() {
+    var n = $("description").value.length, c = $("descCount");
+    c.textContent = n + " / " + MAX_CHARS;
+    c.classList.toggle("warn", n >= MAX_CHARS * 0.9 && n < MAX_CHARS);
+    c.classList.toggle("full", n >= MAX_CHARS);
+  }
+  function setDescError(msg) {
+    $("descError").textContent = msg || "";
+    $("descError").classList.toggle("show", !!msg);
+    $("description").classList.toggle("invalid", !!msg);
+    if (msg) $("description").setAttribute("aria-invalid", "true"); else $("description").removeAttribute("aria-invalid");
+  }
+  $("description").addEventListener("input", function () {
+    updateCounter();
+    if ($("description").value.trim()) setDescError("");
+  });
+
+  // ---- Current location: real browser GPS coordinates, added to the address ----
+  function geoStatus(msg, isError) {
+    $("geoStatus").textContent = msg;
+    $("geoRow").classList.toggle("err", !!isError);
+  }
+  if (!("geolocation" in navigator)) {
+    $("geoBtn").hidden = true;
+  } else {
+    $("geoBtn").addEventListener("click", function () {
+      var btn = $("geoBtn");
+      btn.disabled = true;
+      geoStatus("Finding your location...");
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude.toFixed(5), lon = pos.coords.longitude.toFixed(5);
+        var line = "GPS: " + lat + ", " + lon + " (accuracy about " + Math.round(pos.coords.accuracy) + " m)";
+        var addr = $("address");
+        addr.value = addr.value.replace(/\n?GPS: [^\n]*/g, "").trim();
+        addr.value = (addr.value ? addr.value + "\n" : "") + line;
+        addr.dispatchEvent(new Event("input"));
+        geoStatus("Coordinates added. Please add a street or landmark too.");
+        btn.disabled = false;
+      }, function (err) {
+        geoStatus(err.code === 1 ? "Location permission was denied. You can type the address instead." : "Could not get your location. Please type the address.", true);
+        btn.disabled = false;
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    });
+  }
+
+  // ---- Calling the API ----
+  function collectInputs(w) {
+    var inputs = {};
+    w.needs.forEach(function (key) {
+      var v = byId[key] ? (texts[key] || "") : $(key).value;
+      if (v) inputs[key] = v.slice(0, MAX_CHARS);
+    });
+    return inputs;
+  }
+
+  function friendlyError(status, data) {
+    if (data && typeof data.message === "string" && status !== 403) return data.message;
+    if (status === 403) return "Access denied. The API key is missing or wrong, or the daily limit was reached.";
+    if (status === 429) return "Too many requests. Please wait a moment and try again.";
+    return "Something went wrong (HTTP " + status + "). Please try again.";
+  }
+
+  // Never throws. Resolves true on success, false on failure.
+  function runWidget(w) {
+    clearError(w);
+    if (w.image && !photo) {
+      showError(w, "Upload a photo of the issue in Citizen Reporting first.");
+      return Promise.resolve(false);
+    }
+    if (!cfg.apiUrl || !cfg.apiKey) {
+      showError(w, "The app is not configured yet (frontend/config.js is empty).");
+      return Promise.resolve(false);
+    }
+    var body = { inputs: collectInputs(w) };
+    if (w.image && photo) body.image = photo;
+    setLoading(w, true);
+    return fetch(cfg.apiUrl.replace(/\/+$/, "") + "/" + w.path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": cfg.apiKey },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok || !data || typeof data.text !== "string") {
+          throw new Error(friendlyError(res.status, data));
+        }
+        texts[w.id] = data.text;
+        if (data.card && typeof data.card.headline === "string") {
+          cards[w.id] = data.card;
+          renderCard(w.el.out, data.card);
+        } else {
+          delete cards[w.id];
+          renderMarkdown(w.el.out, data.text);
+        }
+        renderTracker();
+        return true;
+      });
+    }).catch(function (e) {
+      var msg = e instanceof TypeError
+        ? "Could not reach the server. Check your connection and try again."
+        : e.message;
+      showError(w, msg);
+      return false;
+    }).then(function (ok) {
+      setLoading(w, false);
+      return ok;
+    });
+  }
+
+  // Starts every widget at once. A widget that uses another widget's result waits for it.
+  function setRunBusy(on) {
+    var b = $("runAll");
+    b.disabled = on;
+    b.classList.toggle("busy", on);
+    b.setAttribute("aria-busy", on ? "true" : "false");
+    b.querySelector(".label").textContent = on ? "Assessing..." : "Run AI Assessment";
+    updateRunState();
+  }
+  // Run AI Assessment stays unavailable until a valid photo is uploaded.
+  // aria-disabled (not disabled) keeps it focusable, so a click can explain what is missing.
+  function updateRunState() {
+    var b = $("runAll"), hint = $("runHint");
+    if (running) return;
+    b.setAttribute("aria-disabled", photo ? "false" : "true");
+    hint.textContent = photo ? "Runs every AI module using the details in your report." : "Upload a photo of the issue to run the assessment.";
+    hint.classList.toggle("need", !photo);
+  }
+  // A widget marked optional is skipped by Run AI Assessment when its own fields are empty.
+  function hasOwnInputs(w) {
+    return w.needs.some(function (k) { return !byId[k] && $(k).value.trim(); });
+  }
+
+  // Starts every widget at once. A widget that uses another widget's result waits for it.
+  function runAll() {
+    if (running) return Promise.resolve();
+    if (!photo) {
+      showSection("sec-report");
+      history.replaceState(null, "", "#sec-report");
+      photoError("A photo of the issue is required. Please upload one before running the assessment.");
+      $("dropZone").classList.add("invalid");
+      if (!$("dropZone").hidden) $("dropZone").focus();
+      return Promise.resolve();
+    }
+    setDescError("");
+    running = true;
+    setRunBusy(true);
+    showSection("sec-ai");
+    history.replaceState(null, "", "#sec-ai");
+    var tasks = {};
+    AI.forEach(function (w) {
+      if (w.optional && !hasOwnInputs(w)) { tasks[w.id] = Promise.resolve(false); return; }
+      w.el.run.disabled = true;
+      clearError(w);
+      tasks[w.id] = Promise.all(w.deps.map(function (d) { return tasks[d]; })).then(function (results) {
+        if (results.every(Boolean)) return runWidget(w);
+        showError(w, "Skipped because a result it depends on failed.");
+        w.el.run.disabled = false;
+        return false;
+      });
+    });
+    return Promise.all(AI.map(function (w) { return tasks[w.id]; })).then(function () {
+      running = false;
+      setRunBusy(false);
+    });
+  }
+
+  function hasEnteredData() {
+    return FORM_KEYS.some(function (k) { return $(k).tagName !== "SELECT" && $(k).value.trim(); }) ||
+      !!photo || Object.keys(texts).length > 0;
+  }
+  function clearForm() {
+    if (running) return;
+    if (hasEnteredData() && !window.confirm("Clear the form? Your report details, photo and AI results will be removed.")) return;
+    reset();
+    showSection("sec-report");
+    history.replaceState(null, "", "#sec-report");
+    $("description").focus();
+  }
+
+  function reset() {
+    FORM_KEYS.forEach(function (k) {
+      var el = $(k);
+      if (el.tagName === "SELECT") el.selectedIndex = 0; else el.value = "";
+    });
+    clearPhoto();
+    setDescError("");
+    updateCounter();
+    geoStatus("", false);
+    texts = {};
+    cards = {};
+    AI.forEach(function (w) {
+      w.el.out.textContent = "";
+      clearError(w);
+      w.el.copy.disabled = true;
+      updateKpi(w);
+    });
+    renderTracker();
+    updateDashboard();
+  }
+
+  $("runAll").addEventListener("click", runAll);
+  $("reset").addEventListener("click", clearForm);
+  $("status_stage").addEventListener("change", renderTracker);
+  updateCounter();
+  renderTracker();
+  ["description", "address"].forEach(function (k) {
+    $(k).addEventListener("input", updateDashboard);
+  });
+  $("photo").addEventListener("change", updateDashboard);
+  updateDashboard();
+
+  // ---- Tabs: only the selected section is shown ----
+  var TABS = [
+    { tile: "tile-report", section: "sec-report" },
+    { tile: "tile-ai", section: "sec-ai" },
+    { tile: "tile-manage", section: "sec-manage" },
+    { tile: "tile-verify", section: "sec-verify" }
+  ];
+  function showSection(sectionId) {
+    if (!TABS.some(function (t) { return t.section === sectionId; })) sectionId = TABS[0].section;
+    TABS.forEach(function (t) {
+      var on = t.section === sectionId;
+      $(t.section).hidden = !on;
+      $(t.tile).classList.toggle("active", on);
+      if (on) $(t.tile).setAttribute("aria-current", "page"); else $(t.tile).removeAttribute("aria-current");
+    });
+  }
+  TABS.forEach(function (t) {
+    $(t.tile).addEventListener("click", function (e) {
+      e.preventDefault();
+      showSection(t.section);
+      history.replaceState(null, "", "#" + t.section);
+    });
+  });
+  showSection(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

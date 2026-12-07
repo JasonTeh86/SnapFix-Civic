@@ -1,0 +1,147 @@
+SnapFix Civic – Widget Configuration
+
+SECTION 1: INTRODUCTION
+
+Widget 1
+Type: Static Text
+Title: SnapFix Civic
+Content: Smart Reporting for Safer Streets and Stronger Communities.
+
+
+SECTION 2: CITIZEN ISSUE REPORTING
+
+Widget 2
+Type: File Upload
+Title: Upload Photo of Issue
+Description: Upload a clear photo showing the reported issue.
+
+Widget 3
+Type: User Input
+Title: Describe the Issue
+Placeholder: e.g. Large pothole on the road causing traffic hazards.
+
+Widget 4
+Type: Dropdown
+Title: Issue Location Type
+Options:
+- Street/Road
+- Sidewalk
+- Park
+- Public Building
+- Water/Sewer
+- Other
+
+Widget 5
+Type: User Input
+Title: Issue Location Address
+Placeholder: Enter the address or location of the issue.
+
+
+SECTION 3: AI INTELLIGENCE CENTRE
+
+Widget 6
+Type: Text Generation
+Title: Issue Category
+Uses: @Upload Photo of Issue, @Describe the Issue, @Issue Location Type
+Prompt:
+Classify the reported issue into one category: Pothole, Streetlight, Graffiti, Illegal Dumping, Damaged Sign, Water Leak, Park Maintenance, or Other. Use the uploaded photo and description. Return the category with a short explanation.
+
+Widget 7
+Type: Text Generation
+Title: Urgency Score
+Uses: @Upload Photo of Issue, @Describe the Issue, @Issue Location Type, @Issue Category
+Prompt:
+Rate the issue from 1 (Low) to 5 (Critical) based on its safety risk and severity. Consider the photo, description, location type, and category. Explain the assigned score briefly.
+
+Widget 8
+Type: Text Generation
+Title: Department Routing
+Uses: @Issue Category, @Issue Location Address, @Issue Location Type, @Urgency Score
+Prompt:
+Recommend the most suitable municipal department to handle this issue. Consider its category, location, and urgency. Possible departments include Public Works, Parks & Recreation, Sanitation, Water Utility, and Code Enforcement. Explain your recommendation briefly.
+
+Widget 9
+Type: Text Generation
+Title: Citizen Report Summary
+Uses: @Describe the Issue, @Issue Location Address, @Issue Category, @Urgency Score, @Department Routing
+Prompt:
+Generate a professional 311-ready report containing:
+1. Issue Description
+2. Location
+3. Category
+4. Urgency Score
+5. Recommended Department
+6. Suggested Action
+
+Keep it clear and concise.
+
+Widget 10
+Type: Text Generation
+Title: Duplicate Detection
+Uses: @Describe the Issue, @Issue Category, @Issue Location Address
+Prompt:
+Check whether the reported issue may duplicate an existing report using its description, category, and location. Classify it as Likely Duplicate, Possible Duplicate, or No Duplicate Detected. Explain your assessment and recommend manual verification. This is a preliminary text-based check, not GPS-based detection.
+
+
+SECTION 4: REPORT MANAGEMENT
+
+Widget 11
+Type: User Input
+Title: Original Reported Issue
+Placeholder: Enter the original issue reported by the citizen.
+
+Widget 12
+Type: User Input
+Title: Council Repair Description
+Placeholder: Describe the repair or maintenance work completed by the council.
+
+Widget 13
+Type: Text Generation
+Title: Status Tracking
+Uses: @Issue Category, @Issue Location Address, @Department Routing, @Urgency Score
+Prompt:
+Generate a simulated report tracking update. Include a demo Report ID, current status, assigned department, and status explanation.
+
+Use these stages:
+1. Submitted
+2. Under Review
+3. Assigned
+4. In Progress
+5. Awaiting Verification
+6. Completed
+
+Do not automatically mark the report as Completed. Clearly state that this is a demonstration and is not connected to a real council database.
+
+
+SECTION 5: REPAIR VERIFICATION
+
+Widget 14
+Type: Text Generation
+Title: Repair Verification
+Uses: @Original Reported Issue, @Council Repair Description
+Prompt:
+Compare the original reported issue with the council's repair description.
+
+Provide:
+1. Verification Status: Repair Appears Complete, Repair Appears Incomplete, or Further Evidence Required.
+2. Explanation
+3. Missing Evidence
+4. Recommendation: Approve Repair or Conduct Further Inspection.
+
+Base your assessment only on the provided information. State that final approval must be made by a human council officer. This is a demonstration using sample data.
+
+
+IMPORTANT: WIDGET CONNECTIONS
+
+Make sure variable references match the actual widget titles in the builder.
+
+- Issue Category: Photo, Description, Location Type
+- Urgency Score: Photo, Description, Location Type, Category
+- Department Routing: Category, Address, Location Type, Urgency
+- Citizen Report Summary: Description, Address, Category, Urgency, Department
+- Duplicate Detection: Description, Category, Address
+- Status Tracking: Category, Address, Department, Urgency
+- Repair Verification: Original Issue, Council Repair Description
+
+Note:
+Status Tracking is simulated and is not connected to a real council database. Do not present generated report IDs or progress as actual council system data.

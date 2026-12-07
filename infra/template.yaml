@@ -1,0 +1,272 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: SnapFix Civic. Static website (S3 + CloudFront) and a REST API of Lambda functions that call Amazon Bedrock.
+
+Parameters:
+  ModelId:
+    Type: String
+    Default: global.anthropic.claude-haiku-4-5-20251001-v1:0
+    Description: Bedrock model or inference profile ID used by every function.
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Handler: app.handler
+    Timeout: 25 # API Gateway stops waiting at 29 seconds
+    MemorySize: 512
+    Environment:
+      Variables:
+        MODEL_ID: !Ref ModelId
+        ALLOWED_ORIGIN: !Sub "https://${Distribution.DomainName}"
+
+Resources:
+  # ---------------------------------------------------------------- Website
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        Origins:
+          - Id: s3-frontend
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName # S3 REST endpoint, not s3-website
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: s3-frontend
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          Compress: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowOnlyThisDistribution
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  # -------------------------------------------------------------------- API
+  SnapFixApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowOrigin: !Sub "'https://${Distribution.DomainName}'"
+        AllowMethods: "'POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,x-api-key'"
+      Auth:
+        ApiKeyRequired: true
+        AddApiKeyRequiredToCorsPreflight: false
+        UsagePlan:
+          CreateUsagePlan: PER_API
+          Description: Limits use and spend. The API key is not authentication.
+          Throttle:
+            RateLimit: 2
+            BurstLimit: 5
+          Quota:
+            Limit: 1000
+            Period: DAY
+      # Lets the browser read API Gateway's own errors (missing key, throttling).
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'https://${Distribution.DomainName}'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'https://${Distribution.DomainName}'"
+
+  # ---------------------------------------------------------------- Bedrock
+  BedrockInvokePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Invoke only the chosen Bedrock model (inference profile and its foundation model).
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource:
+              - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${ModelId}"
+              - !Sub
+                - "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BaseModelId}"
+                - BaseModelId: !Join ["", !Split ["global.", !Ref ModelId]]
+              - !Sub
+                - "arn:${AWS::Partition}:bedrock:::foundation-model/${BaseModelId}"
+                - BaseModelId: !Join ["", !Split ["global.", !Ref ModelId]]
+
+  # -------------------------------------------------------------- Functions
+  IssueCategoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-issue-category"
+      CodeUri: ../backend/issue_category/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref IssueCategoryLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /issue-category, Method: post }
+  IssueCategoryLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-issue-category"
+      RetentionInDays: 14
+
+  UrgencyScoreFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-urgency-score"
+      CodeUri: ../backend/urgency_score/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref UrgencyScoreLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /urgency-score, Method: post }
+  UrgencyScoreLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-urgency-score"
+      RetentionInDays: 14
+
+  DepartmentRoutingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-department-routing"
+      CodeUri: ../backend/department_routing/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref DepartmentRoutingLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /department-routing, Method: post }
+  DepartmentRoutingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-department-routing"
+      RetentionInDays: 14
+
+  CitizenReportSummaryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-report-summary"
+      CodeUri: ../backend/citizen_report_summary/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref CitizenReportSummaryLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /citizen-report-summary, Method: post }
+  CitizenReportSummaryLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-report-summary"
+      RetentionInDays: 14
+
+  DuplicateDetectionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-duplicate-detection"
+      CodeUri: ../backend/duplicate_detection/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref DuplicateDetectionLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /duplicate-detection, Method: post }
+  DuplicateDetectionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-duplicate-detection"
+      RetentionInDays: 14
+
+  StatusTrackingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-status-tracking"
+      CodeUri: ../backend/status_tracking/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref StatusTrackingLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /status-tracking, Method: post }
+  StatusTrackingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-status-tracking"
+      RetentionInDays: 14
+
+  RepairVerificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-repair-verification"
+      CodeUri: ../backend/repair_verification/
+      Policies: [!Ref BedrockInvokePolicy]
+      LoggingConfig:
+        LogGroup: !Ref RepairVerificationLogGroup
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref SnapFixApi, Path: /repair-verification, Method: post }
+  RepairVerificationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-repair-verification"
+      RetentionInDays: 14
+
+Outputs:
+  FrontendUrl:
+    Value: !Sub "https://${Distribution.DomainName}"
+  ApiUrl:
+    Value: !Sub "https://${SnapFixApi}.execute-api.${AWS::Region}.amazonaws.com/prod/"
+  FrontendBucketName:
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Value: !Ref Distribution
+  ApiKeyId:
+    Description: Look up the key value with aws apigateway get-api-key --include-value
+    Value: !Ref SnapFixApiApiKey
